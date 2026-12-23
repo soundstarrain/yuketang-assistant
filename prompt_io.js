@@ -1,10 +1,13 @@
 // @ts-nocheck
 
-(function () {
+(function (globalScope) {
   'use strict';
 
-  if (window.__YKT_PROMPT_IO__) return;
-  window.__YKT_PROMPT_IO__ = true;
+  const hasWindow = typeof window !== 'undefined';
+  if (hasWindow) {
+    if (window.__YKT_PROMPT_IO__) return;
+    window.__YKT_PROMPT_IO__ = true;
+  }
 
   const IMPORT_MESSAGE_TYPE = 'YKT_IMPORT_SOLVE_RESULTS';
 
@@ -220,6 +223,7 @@
     if (Array.isArray(parsed)) return parsed;
     if (Array.isArray(parsed?.results)) return parsed.results;
     if (Array.isArray(parsed?.answers)) return parsed.answers;
+    if (Array.isArray(parsed?.items)) return parsed.items;
 
     if (parsed && typeof parsed === 'object') {
       return Object.keys(parsed).map((key) => {
@@ -356,14 +360,23 @@
     openImportDialog();
   }
 
-  window.YktPromptIO = {
+  const exportsObj = {
     exportPrompt,
     importSolveResults,
+    extractJsonText,
+    normalizeImportedResults,
     parseImportedResultsText,
     sendImportedResultsToOpener,
     getPromptQuestions,
     buildSolvePrompt
   };
-  window.exportPrompt = exportPrompt;
-  window.importSolveResults = importSolveResults;
-})();
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = exportsObj;
+  }
+  if (hasWindow) {
+    window.YktPromptIO = exportsObj;
+    window.exportPrompt = exportPrompt;
+    window.importSolveResults = importSolveResults;
+  }
+})(typeof self !== 'undefined' ? self : globalThis);

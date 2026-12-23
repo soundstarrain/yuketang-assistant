@@ -82,7 +82,7 @@
 
     getDefaultConfig() {
       return {
-        app: { name: '雨课堂考试助手', version: '1.4.0' },
+        app: { name: '雨课堂考试助手', version: '1.5.0' },
         ui: {
           colors: {
             question: {
@@ -503,6 +503,7 @@ ${modals}
 </script>
 <script>${scripts}</script>
 <script src="${chrome.runtime.getURL('prompt_io.js')}"></script>
+<script src="${chrome.runtime.getURL('confirm_panel.js')}"></script>
 </body>
 </html>`;
     }
@@ -923,10 +924,45 @@ ${modals}
 
   window.addEventListener('message', event => {
     if (event.origin !== window.location.origin ||
-        !trustedResultWindows.has(event.source) ||
-        event.data?.type !== 'SAVE_AI_CONFIG') return;
-    const aiConfig = normalizeAIConfig(event.data.config);
-    if (aiConfig) chrome.storage.local.set({ aiConfig });
+        !trustedResultWindows.has(event.source)) return;
+    if (event.data?.type === 'SAVE_AI_CONFIG') {
+      const aiConfig = normalizeAIConfig(event.data.config);
+      if (aiConfig) chrome.storage.local.set({ aiConfig });
+      return;
+    }
+    if (event.data?.type === 'YKT_ASSISTANT_API_REQUEST' &&
+        event.data?.source === 'yuketang-assistant-confirm-panel') {
+      const { requestId, action, payload } = event.data;
+      const reply = (ok, data, error) => {
+        try {
+          event.source.postMessage({
+            type: 'YKT_ASSISTANT_API_RESPONSE',
+            source: 'yuketang-assistant-host',
+            requestId,
+            ok,
+            data,
+            error
+          }, window.location.origin);
+        } catch (_err) {
+          // Ignore closed popup windows.
+        }
+      };
+      const api = window.YktAssistantAPI;
+      if (!api) {
+        reply(false, null, '题面与回填 API 未加载，请刷新原页面');
+        return;
+      }
+      Promise.resolve().then(async () => {
+        if (action === 'extract_quiz') return api.extractQuiz(payload || {});
+        if (action === 'get_progress') return api.getProgress();
+        if (action === 'propose_answers') return api.proposeAnswers(payload?.items || []);
+        if (action === 'fill_answers') return api.fillAnswers(payload?.items || [], payload || {});
+        throw new Error(`Unsupported action: ${action}`);
+      }).then(
+        data => reply(true, data, null),
+        err => reply(false, null, err?.message || String(err))
+      );
+    }
   });
 
   chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {

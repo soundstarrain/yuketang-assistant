@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "雨课堂考试助手",
-  "version": "1.4.0",
-  "description": "一键提取雨课堂/学堂在线题目，支持AI批量秒解、答案自动生成。支持紧凑布局模式，为截图搜题优化，快速搞定作业与考试。",
+  "version": "1.5.0",
+  "description": "一键提取雨课堂/学堂在线题目，支持结构化题面导出、Confirm-First 答案预览回填（不自动交卷）与AI辅助解题。",
   "homepage_url": "https://github.com/soundstarrain/yuketang-assistant",
   "permissions": [
     "activeTab",
@@ -68,7 +68,8 @@
         "libs/components/*",
         "libs/fonts/*",
         "font_maps/*",
-        "prompt_io.js"
+        "prompt_io.js",
+        "confirm_panel.js"
       ],
       "matches": [
         "*://*.yuketang.cn/*",

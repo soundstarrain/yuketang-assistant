@@ -4,6 +4,21 @@
 
 ---
 
+## [1.5.0] - 2026-12-23
+
+### ✨ 新增功能
+
+- **结构化题面导出**: `window.YktAssistantAPI` 与 `answer_filler.js` 新增结构化题面 JSON 提取能力，遍历主文档与同源 `quiz_result` iframe，自动标记 `has_image`、`has_missing_glyph`、`needs_screenshot`、`blank_count`、`answered` 与 `答题卡` 进度。
+- **Confirm-First 确认回填面板**: 在 PPT 卡片视图、题目视图与复习试卷视图右下角新增可折叠「确认回填」面板（`confirm_panel.js`），支持导出题面 JSON、粘贴答案包生成审阅表格、高亮 `needs_user_info` 与低置信度项、「仅填未答」开关、不写入预览（`dry_run`）及显式确认后后台填入保存。
+- **v2 填空嵌套 iframe 后台回填**: 支持自动点击 `作答`、等待嵌套 `blanks/answer/quiz` iframe 加载（基于 `MutationObserver` 与 `load` 事件，兼容后台标签页）、原生 setter 写入并派发 `input`/`change`/`blur`、点击 `保存` 并校验 `保存成功` 或 `答题卡` 进度变化，遇网络波动自动有限重试并安全关闭弹层。
+
+### 🛡️ 安全强化
+
+- **硬性禁止自动交卷**: 全面拦截 `交卷`、`去交卷`、`确认交卷`、`提交试卷`、`submit` 等操作与控件，最终交卷仅由用户手动完成。
+- **隔离世界纯前端接口**: `window.YktAssistantAPI` 与弹窗 `postMessage` 均严格限制于同源可信结果窗口，零外部网络请求，不额外申请本地端口或多余权限。
+
+---
+
 ## [1.4.0] - 2026-11-01
 
 ### 🐛 问题修复

@@ -76,7 +76,7 @@
       return {
         app: {
           name: '雨课堂考试助手',
-          version: '1.4.0',
+          version: '1.5.0',
           description: '支持 PPT 模式和题目模式的试题提取工具'
         },
         selectors: {
@@ -2063,12 +2063,24 @@
           extractedData.push(data);
         }
       }
+      window.__YKT_LAST_CARDS_SUMMARY__ = {
+        mode: 'ppt',
+        count: this.items.length,
+        extracted_at: new Date().toISOString(),
+        cards: this.items.slice(0, 100).map((item, idx) => ({
+          index: idx + 1,
+          text_preview: String(item.innerText || item.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80),
+          has_ppt_image: Boolean(item.querySelector?.('.pptimg, img'))
+        }))
+      };
       const html = this.buildHTML(extractedData);
       this.openInNewWindow(html);
     }
 
     buildHTML(extractedData) {
-      return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>${this.config.app.name}</title><style>${this.getStyles()}</style></head><body>${this.buildToolbar()}${this.buildGrid()}${this.buildModals()}<script>${this.getScripts()}<\/script></body></html>`;
+      const promptIoUrl = typeof chrome !== 'undefined' && chrome.runtime?.getURL ? chrome.runtime.getURL('prompt_io.js') : '';
+      const confirmPanelUrl = typeof chrome !== 'undefined' && chrome.runtime?.getURL ? chrome.runtime.getURL('confirm_panel.js') : '';
+      return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>${this.config.app.name}</title><style>${this.getStyles()}</style></head><body>${this.buildToolbar()}${this.buildGrid()}${this.buildModals()}<script>${this.getScripts()}<\/script>${promptIoUrl ? `<script src="${promptIoUrl}"><\/script>` : ''}${confirmPanelUrl ? `<script src="${confirmPanelUrl}"><\/script>` : ''}</body></html>`;
     }
 
     getStyles() {
@@ -2313,6 +2325,7 @@
             </script>
             <script>${this.getScripts()}</script>
             <script src="${chrome.runtime.getURL('prompt_io.js')}"></script>
+            <script src="${chrome.runtime.getURL('confirm_panel.js')}"></script>
         </body>
       `;
 
@@ -3081,11 +3094,48 @@
   window.addEventListener('message', event => {
     const trustedWindows = window.__YKT_TRUSTED_RESULT_WINDOWS__;
     if (event.origin !== window.location.origin ||
-        !trustedWindows?.has(event.source) ||
-        event.data?.type !== 'SAVE_AI_CONFIG') return;
-    const aiConfig = normalizeAIConfig(event.data.config);
-    if (!aiConfig) return;
-    chrome.storage.local.set({ aiConfig });
+        !trustedWindows?.has(event.source)) return;
+
+    if (event.data?.type === 'SAVE_AI_CONFIG') {
+      const aiConfig = normalizeAIConfig(event.data.config);
+      if (!aiConfig) return;
+      chrome.storage.local.set({ aiConfig });
+      return;
+    }
+
+    if (event.data?.type === 'YKT_ASSISTANT_API_REQUEST' &&
+        event.data?.source === 'yuketang-assistant-confirm-panel') {
+      const { requestId, action, payload } = event.data;
+      const reply = (ok, data, error) => {
+        try {
+          event.source.postMessage({
+            type: 'YKT_ASSISTANT_API_RESPONSE',
+            source: 'yuketang-assistant-host',
+            requestId,
+            ok,
+            data,
+            error
+          }, window.location.origin);
+        } catch (_err) {
+          // Ignore closed popup windows.
+        }
+      };
+      const api = window.YktAssistantAPI;
+      if (!api) {
+        reply(false, null, '题面与回填 API 未加载，请刷新原页面');
+        return;
+      }
+      Promise.resolve().then(async () => {
+        if (action === 'extract_quiz') return api.extractQuiz(payload || {});
+        if (action === 'get_progress') return api.getProgress();
+        if (action === 'propose_answers') return api.proposeAnswers(payload?.items || []);
+        if (action === 'fill_answers') return api.fillAnswers(payload?.items || [], payload || {});
+        throw new Error(`Unsupported action: ${action}`);
+      }).then(
+        data => reply(true, data, null),
+        err => reply(false, null, err?.message || String(err))
+      );
+    }
   });
 
   // 暴露 init 函数到全局作用域，供插件按钮点击时调用
